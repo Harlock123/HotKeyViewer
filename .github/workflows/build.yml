@@ -31,9 +31,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.401'
       - name: Build
-        run: dotnet build HotKeyViewer.sln -c Release
+        run: dotnet build HotKeyViewer.sln -c Release -warnaserror
       - name: Test
         run: dotnet test HotKeyViewer.sln -c Release --no-build
 
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.401'
       - name: Publish ${{ matrix.rid }}
         # IncludeAllContentForSelfExtract bundles any content files too; AppContext.BaseDirectory then
         # points at the extraction folder, so they are found wherever the program is started from.
@@ -63,6 +63,16 @@ jobs:
           -p:EnableCompressionInSingleFile=true
           -p:DebugType=none
           -o publish/${{ matrix.rid }}
+      - name: Check the single file
+        # Everything, Skia's and HarfBuzz's native libraries included, must be packed inside the one program, built
+        # for its machine; the x64 build must also start (--version opens no window).
+        run: |
+          python3 tools/check_single_file.py publish/${{ matrix.rid }}/hotkeyviewer libSkiaSharp.so libHarfBuzzSharp.so
+          if [[ "${{ matrix.rid }}" == linux-x64 ]]; then
+            out="$(publish/linux-x64/hotkeyviewer --version)"
+            echo "$out"
+            [[ "$out" == "HotKeyViewer "* ]]
+          fi
       - name: Package
         # Windows gets a zip; everything else a tar.gz, which keeps the executable bit.
         run: |
@@ -95,6 +105,13 @@ jobs:
           merge-multiple: true
           # The builds were uploaded as their own .zip/.tar.gz files: keep them that way.
           skip-decompress: true
+      # A tagged release's notes start with packaging/release-install.md.
+      - uses: actions/checkout@v7
+        with:
+          path: source
+          sparse-checkout: |
+            packaging/release-install.md
+          sparse-checkout-cone-mode: false
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -102,9 +119,10 @@ jobs:
         run: |
           # Retry GitHub API calls a few times: a transient error must not leave a half-done release.
           retry() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed: $*" >&2; sleep $((i * 15)); done; return 1; }
-          notes="Built automatically from ${GITHUB_SHA::7} on master. Untar and run ./hotkeyviewer (Linux with Hyprland)."
+          notes="Built automatically from ${GITHUB_SHA::7} on master. Untar and run ./hotkeyviewer (Linux with Hyprland); ./hotkeyviewer install-desktop adds it to the app launcher with its icon."
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            retry gh release create "$GITHUB_REF_NAME" artifacts/* --title "HotKeyViewer $GITHUB_REF_NAME" --generate-notes
+            retry gh release create "$GITHUB_REF_NAME" artifacts/* --title "HotKeyViewer $GITHUB_REF_NAME" \
+              --notes-file source/packaging/release-install.md --generate-notes  # how to install, then the changelog
           elif gh release view latest >/dev/null 2>&1; then
             # A rolling pre-release of the newest main build, updated in place and never deleted: replace the
             # files first (the old release stays usable if this fails), then move the tag, then the notes.

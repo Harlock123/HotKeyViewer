@@ -83,12 +83,33 @@ To **build**: the .NET 10 SDK, plus `clang` for the NativeAOT build.
 
 Tested against Hyprland 0.56.2.
 
+## Install
+
+Each [release](https://github.com/Harlock123/HotKeyViewer/releases) has one download per machine:
+`HotKeyViewer-linux-x64.tar.gz` (Intel/AMD) or `HotKeyViewer-linux-arm64.tar.gz` (ARM). The
+[`latest`](https://github.com/Harlock123/HotKeyViewer/releases/tag/latest) pre-release is the newest build of
+`master`. Each holds a single self-contained `hotkeyviewer` program, no .NET needed:
+
+```bash
+tar -xzf HotKeyViewer-linux-x64.tar.gz hotkeyviewer
+install -m 755 hotkeyviewer ~/.local/bin/
+hotkeyviewer install-desktop     # add it to the app launcher, with its icon
+hotkeyviewer --version           # HotKeyViewer 1.1.0
+```
+
+`install-desktop` writes `hotkeyviewer.desktop` and the icon under `$XDG_DATA_HOME` (else `~/.local/share`),
+pointing at the program where it is now; run it again after moving the program, and `uninstall-desktop` takes both
+away. Then [bind it to a key](#bind-it-to-a-key).
+
+HotKeyViewer is Linux-only (it reads Hyprland's bindings), so there are no Windows or macOS builds.
+
 ## Build and run
 
 ```bash
 dotnet run --project src/HotKeyViewer              # open the window
 dotnet run --project src/HotKeyViewer -- --toggle  # open it, or close it if open
 dotnet run --project src/HotKeyViewer -- --print   # list bindings as text
+dotnet run --project src/HotKeyViewer -- --version # print the version
 dotnet test                                        # run the test suite
 ```
 
@@ -135,6 +156,17 @@ To install to `~/.local` and register a desktop entry:
 ./packaging/install.sh          # builds AOT, installs, symlinks onto PATH
 MODE=single-file ./packaging/install.sh
 ```
+
+`install.sh` ends by running the installed program's `install-desktop`, so the launcher entry carries the icon.
+The releases are the single-file build, made by CI (`.github/workflows/build.yml`), which checks with
+`tools/check_single_file.py` that Skia's and HarfBuzz's native libraries are packed inside.
+
+### The icon
+
+`src/HotKeyViewer/Assets/AppIcon.svg` draws it: a list of key chords, each two keycaps beside a bar for what it
+does. `AppIcon-small.svg` is the same on a pixel grid for 16 to 24 px. `Assets/make-icons.sh` (rsvg-convert and
+ImageMagick) renders `AppIcon.ico` (the window's icon), `AppIcon.png` (what `install-desktop` writes) and
+`AppIcon.icns`.
 
 ## Using it
 
@@ -376,12 +408,15 @@ src/HotKeyViewer/
     SingleInstance.cs        the --toggle check
     EditorLauncher.cs        opens a config file at a line
     BindingRemover.cs        plans and applies a removal, with rollback
+    DesktopEntry.cs          install-desktop / uninstall-desktop
+  Assets/                    the app icon: SVG sources, make-icons.sh and what it renders
   ViewModels/ Views/         the window
 tests/HotKeyViewer.Tests/    parser, merge and filter tests
 packaging/
   build.sh                   monolithic builds (AOT / single file)
-  install.sh                 build + install into ~/.local
-  hotkeyviewer.desktop       desktop entry
+  install.sh                 build + install into ~/.local, then install-desktop
+  release-install.md         the start of every tagged release's notes
+tools/check_single_file.py   CI check that the single file packs its native libraries
 ```
 
 ## Notes
@@ -391,5 +426,6 @@ packaging/
   `SUPER + code:10` entirely) and has a history of emitting malformed JSON when
   a bind argument contains quotes. The plain-text form carries the full key.
 - `--print` writes the same data as text, so it works over SSH.
+- `--version` (`-v`) prints `HotKeyViewer <version>` and exits without opening a window.
 - `--debug-keycodes` shows how a few raw key tokens resolve on this keyboard,
   which is the first thing to check if a chord displays oddly.

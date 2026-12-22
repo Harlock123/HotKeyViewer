@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- HotKeyViewer's icon: a list of key chords, each a pair of keycaps beside what it does, on the dark panel
+       the AVA apps share. The source of AppIcon.ico, AppIcon.png and AppIcon.icns: run make-icons.sh after
+       changing it. AppIcon-small.svg is the same picture with fewer, heavier shapes, for 24 px and under. -->
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#24283b"/>
+      <stop offset="1" stop-color="#16161e"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e0e6ff"/>
+      <stop offset="1" stop-color="#a9b4e0"/>
+    </linearGradient>
+    <g id="key">
+      <rect x="0" y="0" width="50" height="50" rx="11" fill="#414868"/>
+      <rect x="5" y="3" width="40" height="38" rx="8" fill="url(#cap)"/>
+    </g>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#panel)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="51.5" fill="none" stroke="#7aa2f7" stroke-opacity="0.55" stroke-width="5"/>
+
+  <!-- the selected row: a highlight behind it -->
+  <rect x="26" y="40" width="204" height="66" rx="16" fill="#7aa2f7" fill-opacity="0.18"/>
+
+  <!-- three chords: two keycaps, a plus, and a bar for what each does -->
+  <g>
+    <use href="#key" x="36" y="48"/>
+    <use href="#key" x="100" y="48"/>
+    <path d="M93 68 h4 M95 66 v4" stroke="#c0caf5" stroke-width="3" stroke-linecap="round"/>
+    <rect x="162" y="64" width="56" height="16" rx="8" fill="#7aa2f7"/>
+
+    <use href="#key" x="36" y="118"/>
+    <use href="#key" x="100" y="118"/>
+    <rect x="162" y="134" width="44" height="16" rx="8" fill="#9ece6a"/>
+
+    <use href="#key" x="36" y="188"/>
+    <use href="#key" x="100" y="188"/>
+    <rect x="162" y="204" width="50" height="16" rx="8" fill="#bb9af7"/>
+  </g>
+</svg>

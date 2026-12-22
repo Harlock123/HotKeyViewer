@@ -6,9 +6,26 @@ namespace HotKeyViewer;
 
 internal static class Program
 {
+    /// <summary>"1.1.0", from the project's Version.</summary>
+    public static string Version =>
+        typeof(Program).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "?";
+
     [STAThread]
     public static int Main(string[] args)
     {
+        // Put the app in the launcher, with its icon (or take it out).
+        if (DesktopEntry.IsCommand(args))
+        {
+            return DesktopCommand(args[0].ToLowerInvariant());
+        }
+
+        // Lets a build check that a packed program starts, without a window.
+        if (args is ["--version" or "-v"])
+        {
+            Console.WriteLine($"HotKeyViewer {Version}");
+            return 0;
+        }
+
         if (args.Contains("--help") || args.Contains("-h"))
         {
             PrintUsage();
@@ -66,11 +83,54 @@ internal static class Program
               hotkeyviewer            Open the floating hotkey window.
               hotkeyviewer --toggle   Open the window, or close it if it is open.
               hotkeyviewer --print    List the bindings as text and exit.
+              hotkeyviewer --version  Print the version and exit.
               hotkeyviewer --help     Show this message.
+
+              hotkeyviewer install-desktop    Add it to the app launcher, with its icon.
+              hotkeyviewer uninstall-desktop  Take it out again.
 
             Diagnostics:
               --debug-keycodes        Show how raw key tokens resolve on this keyboard.
             """);
+
+    private static int DesktopCommand(string command)
+    {
+        var dataHome = DesktopEntry.DataHome(
+            Environment.GetEnvironmentVariable("XDG_DATA_HOME"),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
+        try
+        {
+            if (command == DesktopEntry.UninstallCommand)
+            {
+                var removed = DesktopEntry.Uninstall(dataHome);
+                Console.WriteLine(removed.Count == 0
+                    ? "There was no desktop entry to remove."
+                    : "Removed " + string.Join(" and ", removed) + ".");
+                return 0;
+            }
+
+            if (Environment.ProcessPath is not { } executable)
+            {
+                Console.Error.WriteLine("Can't tell where this program is, so there's nothing to point the entry at.");
+                return 1;
+            }
+
+            using var png = typeof(Program).Assembly.GetManifestResourceStream("AppIcon.png")!;
+            using var bytes = new MemoryStream();
+            png.CopyTo(bytes);
+            var written = DesktopEntry.Install(dataHome, executable, bytes.ToArray());
+            Console.WriteLine(
+                $"HotKeyViewer is in the app launcher now ({written[0]}), with its icon. If you move the program, run install-desktop again.");
+            return 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            var verb = command == DesktopEntry.UninstallCommand ? "remove" : "write";
+            Console.Error.WriteLine($"Couldn't {verb} the desktop entry: {ex.Message}");
+            return 1;
+        }
+    }
 
     private static async Task<int> DebugKeycodesAsync()
     {

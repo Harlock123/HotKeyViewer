@@ -21,8 +21,10 @@ dotnet run --project src/HotKeyViewer -- --print      # list bindings as text, n
 ./packaging/build.sh --single-file                    # one self-extracting file instead
 ```
 
-Run options handled in `Program.cs`: `--help`/`-h`, `--toggle`, `--print`/`-p` and `--debug-keycodes`. The
-executable is named `hotkeyviewer` (`AssemblyName`). `HOTKEYVIEWER_TEXT_SCALE` overrides the text scale.
+Run options handled in `Program.cs`: `--help`/`-h`, `--version`/`-v`, `--toggle`, `--print`/`-p`,
+`--debug-keycodes`, and the commands `install-desktop`/`uninstall-desktop`. The version is `<Version>` in the
+csproj, the one place it is set. The executable is named
+`hotkeyviewer` (`AssemblyName`). `HOTKEYVIEWER_TEXT_SCALE` overrides the text scale.
 
 ## Layout
 
@@ -39,7 +41,8 @@ The README's own layout section lists every file. In short:
 - `tests/HotKeyViewer.Tests/`: parser, merge, filter, removal-planning, theme and keyboard tests.
   `KeyboardNavigationTests` drives the real `MainWindow` with key events through a shared
   `HeadlessUnitTestSession`.
-- `packaging/`: `build.sh` (AOT or single file), `install.sh` (installs under `~/.local`) and the desktop entry.
+- `packaging/`: `build.sh` (AOT or single file), `install.sh` (installs under `~/.local`) and
+  `release-install.md` (the start of a tagged release's notes).
 
 ## Rules that keep it working
 
@@ -57,6 +60,15 @@ The README's own layout section lists every file. In short:
   per test assembly, so use the shared session.
 - **Stay AOT-safe.** `packaging/build.sh` publishes with `PublishAot`. Compiled bindings are on by default; avoid
   reflection-based code that trimming would break.
+- **The icon** is drawn in `src/HotKeyViewer/Assets/AppIcon.svg` (and `AppIcon-small.svg`, on a pixel grid for
+  16 to 24 px). `Assets/make-icons.sh` renders them into `AppIcon.ico` (the `ApplicationIcon`, and the window's
+  `Icon`), `AppIcon.png` and `AppIcon.icns`; commit what it writes. A new window needs `Icon="/Assets/AppIcon.ico"`.
+  `install-desktop` (`DesktopEntry`, tested in `DesktopEntryTests`) writes `hotkeyviewer.desktop` and the PNG
+  (an embedded resource) under `$XDG_DATA_HOME`, else `~/.local/share`; its `StartupWMClass` is
+  `HyprlandWindowRule.WindowClass`, the assembly name. Linux only, so there is no macOS bundle.
+- **One self-extracting file.** CI publishes with `PublishSingleFile`, `IncludeNativeLibrariesForSelfExtract` and
+  `IncludeAllContentForSelfExtract`, and `tools/check_single_file.py` checks that `libSkiaSharp.so` and
+  `libHarfBuzzSharp.so` are packed inside and nothing sits beside the program.
 - **Internals are visible to the tests** (`InternalsVisibleTo`), so helpers can stay `internal`.
 
 ## Making a change
@@ -66,4 +78,6 @@ The README's own layout section lists every file. In short:
 - Update `README.md` (key table, options, behaviour on non-Omarchy Hyprland) to match.
 - `dist/` is ignored by git; don't commit builds.
 
-There is no CI workflow; builds and releases are made locally with `packaging/build.sh`.
+CI (`.github/workflows/build.yml`) builds with warnings as errors, tests, publishes the single file for
+linux-x64 and linux-arm64, refreshes the `latest` pre-release from `master`, and makes a release on a `v*` tag.
+To release, bump `<Version>` and push an annotated `vX.Y.Z` tag.
